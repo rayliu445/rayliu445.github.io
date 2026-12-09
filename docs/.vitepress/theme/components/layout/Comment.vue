@@ -1,80 +1,82 @@
 <template>
-  <div id="comment-container"></div>
+  <div class="comment-wrapper">
+    <div ref="giscusContainer" class="giscus"></div>
+  </div>
 </template>
 
 <script lang="ts" setup>
-  import { reactive, toRefs, onMounted } from 'vue';
+  import { onMounted, ref, watch } from 'vue';
   import { useData } from 'vitepress';
-  import md5 from 'blueimp-md5';
-  import $ from 'jquery';
-  import { Message } from '@arco-design/web-vue';
-  import '@arco-design/web-vue/es/message/style/css.js';
-  import Gitalk from 'gitalk';
-  import '../../styles/components/gitalk.css';
 
   // 定义属性
   const props = defineProps({
     commentConfig: Object,
   });
 
-  const data = reactive({
-    type: props.commentConfig?.type ?? 'gitalk',
-  })
-  const { type } = toRefs(data);
+  const { isDark } = useData();
+  const giscusContainer = ref<HTMLDivElement | null>(null);
 
-  // 初始化评论组件配置
-  const { page } = useData();
-  let gitalk;
-  if (type.value && type.value == 'gitalk') {
-    gitalk = new Gitalk({
-      clientID: 'Ov23liC6BxKM531OHMRJ',
-      clientSecret: '417e3d5b77c21d2144623b166835bc6d4ae9100a',
-      repo: 'rayliu445.github.io', // 仓库名称
-      owner: 'rayliu445', // 修正 owner 为正确的用户名
-      admin: ['rayliu445'], // 同时修正 admin 列表
-      id: md5(page.value.relativePath),
-      language: 'zh-CN',
-      distractionFreeMode: false,
-      // 默认: https://cors-anywhere.azm.workers.dev/https://github.com/login/oauth/access_token
-      // proxy: 'https://vercel.charles7c.top/github_access_token',
-    });
+  // 评论配置（来自 theme.ts 的 themeConfig.commentConfig.giscus）
+  const config: Record<string, string> = props.commentConfig?.giscus ?? {};
+
+  const enabled = () =>
+    props.commentConfig?.type === 'giscus' && !!config.repo && !!config.repoId && !!config.categoryId;
+
+  const currentTheme = () => (isDark.value ? 'dark' : 'light');
+
+  // 加载 giscus 客户端脚本（SSR 阶段不执行）
+  function renderGiscus() {
+    const container = giscusContainer.value;
+    if (!container || !enabled()) return;
+
+    container.innerHTML = '';
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+
+    const attrs: Record<string, string> = {
+      'data-repo': config.repo,
+      'data-repo-id': config.repoId,
+      'data-category': config.category ?? 'Announcements',
+      'data-category-id': config.categoryId,
+      'data-mapping': config.mapping ?? 'pathname',
+      'data-strict': config.strict ?? '0',
+      'data-reactions-enabled': config.reactionsEnabled ?? '1',
+      'data-emit-metadata': '0',
+      'data-input-position': config.inputPosition ?? 'top',
+      'data-theme': currentTheme(),
+      'data-lang': config.lang ?? 'zh-CN',
+      'data-loading': 'lazy',
+    };
+    Object.entries(attrs).forEach(([key, value]) => script.setAttribute(key, value));
+
+    container.appendChild(script);
   }
 
-  // 渲染评论组件
-  onMounted(() => {
-    if (type.value && type.value == 'gitalk') {
-      gitalk.render('comment-container')
-
-      // 如果点赞，先判断有没有登录
-      let $gc = $('#comment-container');
-      $gc.on('click', '.gt-comment-like', function () {
-        if (!window.localStorage.getItem('GT_ACCESS_TOKEN')) {
-          Message.warning({
-            content: '点赞前，请您先进行登录',
-            closable: true
-          })
-
-          return false
-        }
-        return true
-      })
-      // 提交评论后输入框高度没有重置bug
-      $gc.on('click', '.gt-header-controls .gt-btn-public', function () {
-        let $gt = $('.gt-header-textarea')
-        $gt.css('height', '72px')
-      })
-      // 点击预览时，隐藏评论按钮
-      $gc.on('click', '.gt-header-controls .gt-btn-preview', function () {
-        let pl = $('.gt-header-controls .gt-btn-public');
-        if (pl.hasClass('hide')) {
-          pl.removeClass('hide')
-        } else {
-          // 隐藏
-          pl.addClass('hide')
-        }
-      })
+  // 跟随站点明暗模式切换
+  function syncTheme() {
+    const iframe = giscusContainer.value?.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+    if (iframe?.contentWindow) {
+      iframe.contentWindow.postMessage({ giscus: { setConfig: { theme: currentTheme() } } }, 'https://giscus.app');
+    } else {
+      renderGiscus();
     }
-  })
+  }
+
+  onMounted(() => {
+    renderGiscus();
+  });
+
+  watch(isDark, () => {
+    syncTheme();
+  });
 </script>
 
-<style scoped></style>
+<style scoped>
+  .comment-wrapper {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--vp-c-divider);
+  }
+</style>

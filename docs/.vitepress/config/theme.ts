@@ -75,8 +75,21 @@ export const themeConfig: DefaultTheme.Config = {
   },
   // 自定义扩展: 评论配置
   commentConfig: {
-    type: 'gitalk',
-    showComment: true // 是否显示评论
+    type: 'giscus',
+    showComment: true, // 是否显示评论
+    // Giscus 评论：基于 GitHub Discussions，前端不暴露任何密钥
+    // repoId / categoryId 见 https://giscus.app
+    giscus: {
+      repo: 'rayliu445/rayliu445.github.io',
+      repoId: 'R_kgDONsJqTA',
+      category: 'Announcements',
+      categoryId: 'DIC_kwDONsJqTM4DNBwY',
+      mapping: 'pathname', // 以文章路径映射讨论
+      strict: '0',
+      reactionsEnabled: '1',
+      inputPosition: 'top',
+      lang: 'zh-CN'
+    }
   },
   // 自定义扩展: 页脚配置
   footerConfig: {
